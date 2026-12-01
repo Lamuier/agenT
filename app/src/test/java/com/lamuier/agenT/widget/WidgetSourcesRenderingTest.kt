@@ -68,7 +68,7 @@ internal class WidgetSourcesRenderingTest(private val profile: String, private v
         }
         walk(parent)
         assertTrue("No configured source shown", sourceNames.isNotEmpty())
-        if (!compact && !profile.contains("font200") && entry.rows == 3) assertEquals(listOf("Cursor", "Codex", "DeepSeek", "Kimi Code"), sourceNames)
+        if (!compact && !profile.contains("font200") && entry.rows == 3) assertEquals(listOf("Grok Build", "Codex", "DeepSeek", "Kimi Code"), sourceNames)
         if (entry.columns == 2 && entry.rows == 1 || profile.contains("font200")) assertEquals(1, sourceNames.size)
         assertTrue("$profile/${entry.provider.simpleName}:\n${failures.joinToString("\n")}", failures.isEmpty())
     }

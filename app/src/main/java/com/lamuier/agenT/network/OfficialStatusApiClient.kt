@@ -46,7 +46,7 @@ internal fun officialStatusRequestUrl(provider: OfficialStatusProvider, resource
         }
     }
     OfficialStatusProvider.Cursor -> when (resource) {
-        StatusResource.Components -> error("Cursor components are included in the summary")
+        StatusResource.Components -> error("Grok Build components are included in the summary")
         else -> "https://data.x.ai/status/${resource.filename}"
     }
     else -> "${provider.baseUrl}/api/v2/${resource.filename}"

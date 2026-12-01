@@ -32,25 +32,25 @@ internal object ProviderStatusAdapters {
     }
 
     /**
-     * Keep Cursor rows from the shared xAI status documents.
+     * Keep Grok Build rows and legacy Cursor rows from the shared xAI status documents.
      * Component status `info` stays operational so a notice does not raise a service alert.
      * `disruption` is degraded performance and `outage` is a major outage.
      */
     fun cursor(summary: JSONObject, incidents: JSONObject?, uptime: JSONObject?): Pair<JSONObject, JSONObject?> {
         require(summary.optJSONObject("status")?.optString("indicator")?.isNotBlank() == true) {
-            "Cursor status summary is missing its indicator"
+            "Grok Build status summary is missing its indicator"
         }
         val components = summary.optJSONArray("components")?.objects()
-            ?: throw IllegalArgumentException("Cursor status summary has no components")
+            ?: throw IllegalArgumentException("Grok Build status summary has no components")
         val groupIds = uptime?.optJSONArray("groups")?.objects().orEmpty()
             .filter { isCursorLabel(it.optString("name")) }
             .flatMap { it.optJSONArray("components")?.componentIds().orEmpty() }
             .toSet()
         val scoped = components.filter { isCursorComponent(it.optString("id"), it.optString("name"), groupIds) }
-        if (scoped.isEmpty()) throw IllegalArgumentException("Cursor components are not published")
+        if (scoped.isEmpty()) throw IllegalArgumentException("Grok Build components are not published")
         val ids = scoped.map { it.getString("id") }.toSet()
         val normalizedComponents = scoped.mapIndexed { index, component ->
-            JSONObject().put("id", component.getString("id")).put("name", component.getString("name"))
+            JSONObject().put("id", component.getString("id")).put("name", grokBuildComponentName(component.getString("name")))
                 .put("position", index).put("status", xaiComponentStatus(component.optString("status")))
         }
         fun relevant(event: JSONObject) = event.optJSONArray("components")?.objects().orEmpty().any {
@@ -65,7 +65,7 @@ internal object ProviderStatusAdapters {
         }
         val unresolved = merged.values.filter { it.optString("status") !in RESOLVED_INCIDENTS }
         val alerting = unresolved.filter { it.optString("impact") in setOf("minor", "major", "critical") }
-        val page = JSONObject().put("id", "cursor").put("name", "Cursor").put("url", CURSOR_STATUS_URL)
+        val page = JSONObject().put("id", "cursor").put("name", "Grok Build").put("url", CURSOR_STATUS_URL)
         uptime?.optString("updated_at")?.takeIf { it.isNotBlank() }?.let { page.put("updated_at", it) }
         val normalized = JSONObject().put("page", page)
             .put("status", indicator(normalizedComponents.map { it.getString("status") }, alerting, false))
@@ -148,7 +148,8 @@ internal object ProviderStatusAdapters {
             .put("status", event.optString("status")).put("impact", event.optString("impact"))
             .put("shortlink", link)
             .put("components", JSONArray(affected.map {
-                JSONObject().put("id", it.optString("slug").ifBlank { it.optString("id") }).put("name", it.optString("name"))
+                JSONObject().put("id", it.optString("slug").ifBlank { it.optString("id") })
+                    .put("name", grokBuildComponentName(it.optString("name")))
             }))
             .put("incident_updates", JSONArray(updates))
         listOf("created_at", "updated_at", "resolved_at").forEach { key ->
@@ -157,14 +158,14 @@ internal object ProviderStatusAdapters {
         return normalized
     }
 
-    private fun isCursorLabel(value: String): Boolean {
-        val name = value.trim()
-        if (!name.startsWith("Cursor", ignoreCase = true)) return false
-        return name.length == 6 || !name[6].isLetter()
-    }
+    private fun isCursorLabel(value: String): Boolean =
+        GROK_BUILD_STATUS_LABEL.containsMatchIn(value.trim())
+
+    private fun grokBuildComponentName(name: String): String =
+        GROK_BUILD_STATUS_PREFIX.replaceFirst(name.trim(), "").ifBlank { name }
 
     private fun isCursorComponent(id: String, name: String, groupIds: Set<String>): Boolean =
-        id in groupIds || id.equals("cursor", ignoreCase = true) || id.startsWith("cursor-", ignoreCase = true) || isCursorLabel(name)
+        id in groupIds || GROK_BUILD_STATUS_ID.containsMatchIn(id) || isCursorLabel(name)
 
     private fun xaiComponentStatus(value: String): String = when (value.lowercase()) {
         "available", "info" -> "operational"
@@ -219,6 +220,9 @@ internal object ProviderStatusAdapters {
     const val DEEPSEEK_PAGE_ID = 6410630422455L
     const val DEEPSEEK_URL = "https://status.deepseek.com"
     const val CURSOR_STATUS_URL = "https://status.x.ai"
+    private val GROK_BUILD_STATUS_LABEL = Regex("""^(?:Grok Build|Cursor)(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
+    private val GROK_BUILD_STATUS_ID = Regex("^(?:grok-build|cursor)(?:-|$)", RegexOption.IGNORE_CASE)
+    private val GROK_BUILD_STATUS_PREFIX = Regex("""^(?:Grok Build(?: and Cursor)?)\s*:\s*""", RegexOption.IGNORE_CASE)
     private val RESOLVED_INCIDENTS = setOf("resolved", "postmortem", "completed")
     private val SAFE_TOKEN = Regex("^[A-Za-z0-9_-]+$")
 }

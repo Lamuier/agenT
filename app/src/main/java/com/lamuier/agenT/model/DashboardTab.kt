@@ -9,14 +9,14 @@ import com.lamuier.agenT.R
 enum class DashboardTabScope(@StringRes val labelRes: Int) {
     Common(R.string.tab_scope_common),
     Cursor(R.string.tab_scope_cursor),
-    Codex(R.string.tab_scope_codex),
+    Public(R.string.reset_public_scope),
 }
 
 enum class DashboardTab(val id: String, @StringRes val labelRes: Int, val scope: DashboardTabScope) {
     Overview("overview", R.string.tab_overview, DashboardTabScope.Common),
     Usage("usage", R.string.tab_usage, DashboardTabScope.Common),
     Tasks("tasks", R.string.tab_tasks, DashboardTabScope.Cursor),
-    Resets("resets", R.string.tab_resets, DashboardTabScope.Codex),
+    Resets("resets", R.string.tab_resets, DashboardTabScope.Public),
     Status("status", R.string.tab_status, DashboardTabScope.Common);
 
     companion object {

@@ -49,6 +49,7 @@ class UnifiedBrandCopyTest {
                 node.attributes.getNamedItem("name").nodeValue to node.textContent
             }
             assertEquals("$locale app name", "agenT", strings["app_name"])
+            assertEquals("Grok Build", strings["agent_service_cursor_title"])
             for (key in listOf("widget_status_brand", "widget_refresh_description")) {
                 val copy = strings.getValue(key)
                 assertTrue("$locale/$key must describe the configured sources", copy.contains(if (locale == "values") "来源" else "sources") || copy == "服务状态" || copy == "Service status")
@@ -58,7 +59,7 @@ class UnifiedBrandCopyTest {
             for (key in sharedDescriptions) {
                 val copy = strings.getValue(key)
                 assertTrue("$locale/$key must describe both providers: $copy",
-                    copy.contains("Cursor") && copy.contains("Codex"))
+                    copy.contains("Grok Build") && copy.contains("Codex"))
             }
         }
     }

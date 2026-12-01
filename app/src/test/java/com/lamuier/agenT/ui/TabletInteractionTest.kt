@@ -42,8 +42,8 @@ class TabletInteractionTest {
         }
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Active and recent tasks").assertIsDisplayed()
-        compose.onNodeWithText("This week’s reset records").assertIsDisplayed()
-        compose.onNodeWithText("Cursor service health").assertIsDisplayed()
+        compose.onNodeWithText("Codex reset announcements this week").assertIsDisplayed()
+        compose.onNodeWithText("Grok Build service health").assertIsDisplayed()
         compose.onNodeWithText("Codex service health").assertIsDisplayed()
         compose.onNodeWithText("View all tasks").performClick()
         compose.mainClock.advanceTimeBy(1000)
@@ -215,7 +215,7 @@ class TabletInteractionTest {
         compose.onNodeWithTag("reset-count-regular").assertIsDisplayed().assert(hasAnyDescendant(hasText("1")))
         compose.onNodeWithTag("reset-count-banked").assertIsDisplayed().assert(hasAnyDescendant(hasText("1")))
         compose.onNodeWithTag("reset-refresh").performClick()
-        assertEquals(listOf(false, true), requests)
+        assertEquals(listOf(true), requests)
         // Click callbacks in scroll containers may be posted after the manual frame advance.
         // Let the test clock draw the resulting state before checking expansion.
         compose.mainClock.autoAdvance = true
@@ -229,7 +229,7 @@ class TabletInteractionTest {
         bankedCard.performClick()
         bankedCard.assert(hasStateDescription("Collapse record"))
         compose.onNodeWithText("API credit grant fixture", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("reset-record-banked", useUnmergedTree = true).assert(hasAnyDescendant(hasText("Credit grants")))
+        compose.onNodeWithTag("reset-record-banked", useUnmergedTree = true).assert(hasAnyDescendant(hasText("Credit grant announcements")))
         listOf("Add record", "Account", "Window renewal records", "Reset credit details").forEach {
             compose.onNodeWithText(it, substring = false).assertDoesNotExist()
         }

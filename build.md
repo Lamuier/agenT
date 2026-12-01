@@ -77,7 +77,7 @@ Windows PowerShell 必须给属性加引号，否则 `.preview` 会被当成任�
 
 ### 使用实际 Token 验收用量
 
-可显式启用 [LiveUsageTest](app/src/test/java/com/lamuier/agenT/usage/LiveUsageTest.kt)，通过应用现有 HTTP 客户端查询 Cursor / Codex 真实接口，再检查生产解析、缓存往返、采样条件及 Compose 用量页交互与渲染。外部 UTF-8 文件须包含各一个 Cursor 和 Codex JWT，支持 Markdown 转义的下划线 / 连字符；仅提取凭据，不执行文件中的其他文字。凭据、账号标识和原始响应只留在测试内存，报告仅保存指标、请求状态及不含账号信息的页面图片。
+可显式启用 [LiveUsageTest](app/src/test/java/com/lamuier/agenT/usage/LiveUsageTest.kt)，通过应用现有 HTTP 客户端查询 Grok Build / Codex 真实接口，再检查生产解析、缓存往返、采样条件及 Compose 用量页交互与渲染。外部 UTF-8 文件须包含各一个 Grok Build（原 Cursor）和 Codex JWT，支持 Markdown 转义的下划线 / 连字符；仅提取凭据，不执行文件中的其他文字。凭据、账号标识和原始响应只留在测试内存，报告仅保存指标、请求状态及不含账号信息的页面图片。
 
 ```sh
 AGENT_LIVE_USAGE_CREDENTIAL_FILE="/absolute/path/to/private-tokens.md" ./build.sh --offline
@@ -87,13 +87,22 @@ AGENT_LIVE_USAGE_CREDENTIAL_FILE="/absolute/path/to/private-tokens.md" ./build.s
 
 ### 匿名公共重置数据验收
 
-可启用 [LiveResetDashboardTest](app/src/test/java/com/lamuier/agenT/ui/LiveResetDashboardTest.kt)，通过生产公共 API 客户端检查真实记录的类型统计、按日聚合、缓存往返及仪表盘截图，不读取或发送账号凭据：
+可启用 [LiveResetDashboardTest](app/src/test/java/com/lamuier/agenT/ui/LiveResetDashboardTest.kt)，通过生产客户端检查四条 WhenReset RSS、三个辅助 JSON、公告类型统计、按日聚合及缓存往返，并生成仪表盘截图。此验收使用匿名请求。
 
 ```sh
 AGENT_LIVE_RESET_VERIFY=1 ./build.sh --offline
 ```
 
-结果保存在 `app/build/reports/live-resets/`，包括仅含汇总值的 `summary.json`、仪表盘、频次、热力图及模拟刷新失败后的真实缓存图；启用时强制发起新查询，不复用旧测试结果。默认标准验收不运行网络测试。
+```powershell
+$env:AGENT_LIVE_RESET_VERIFY = "1"
+try {
+    .\build.ps1 -Offline
+} finally {
+    Remove-Item Env:AGENT_LIVE_RESET_VERIFY
+}
+```
+
+结果保存在 `app/build/reports/live-resets/`，包括四家 RSS 公告数、Codex 周期统计与缓存回读结果汇总，以及仪表盘、频次、热力图和缓存失败场景截图。启用此验收会强制查询全部七个源，仍需要网络访问。默认标准验收使用本机夹具。
 
 ## 3. 配置统一 Release 签名
 
@@ -153,6 +162,13 @@ chmod 600 ../release-password.txt
 
 # 用户明确正式发版时：App名称-版本号.apk
 ./build.sh --release --official-release
+```
+
+```powershell
+.\build.ps1 -Release -Doctor
+.\build.ps1 -Release
+# 用户明确正式发版时
+.\build.ps1 -Release -OfficialRelease
 ```
 
 默认执行 `:app:testDebugUnitTest`、`:app:lintVitalRelease`、`:app:assembleRelease`，开启 R8 与资源压缩。**Release Vital Lint 与完整 Debug Lint 是不同检查**；打包通过不能代替完整 Debug Lint，功能修改后应先完成第 2 节流程。

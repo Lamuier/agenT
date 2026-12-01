@@ -50,6 +50,7 @@ data class CodexQuotaUiState(
     val usageHistory: List<com.lamuier.agenT.usage.UsageObservation> = emptyList(),
     val usageHistoryError: Boolean = false,
     val publicResets: CodexPublicResetSnapshot? = null,
+    val publicResetData: PublicResetSnapshot? = null,
     val refreshingPublicResets: Boolean = false,
     val publicResetsError: String? = null,
 )

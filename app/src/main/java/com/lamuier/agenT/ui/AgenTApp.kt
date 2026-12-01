@@ -124,8 +124,14 @@ fun AgenTApp(
     DisposableEffect(viewModel, codexViewModel) {
         onDispose { viewModel.setHistoryActive(false); codexViewModel.setHistoryActive(false) }
     }
-    LaunchedEffect(firstFrameDrawn) {
-        if (firstFrameDrawn) codexViewModel.refreshPublicResets(false)
+    LaunchedEffect(firstFrameDrawn, lifecycleOwner, codexViewModel) {
+        if (!firstFrameDrawn) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                codexViewModel.refreshPublicResets()
+                delay(FOREGROUND_REFRESH_INTERVAL_MS)
+            }
+        }
     }
     val displayZone = remember(timeZoneId) { DisplayTimeZones.resolve(timeZoneId) }
     val appContext = LocalContext.current.applicationContext
@@ -257,7 +263,7 @@ fun AgenTApp(
                     add { result -> viewModel.refreshTasks(false, true, result) }
                 }
                 if (entryCredential != null && !entryCredential.expired && !entryCredential.invalid) {
-                    add { result -> codexViewModel.refresh(false, result, includePublicResets = false) }
+                    add { result -> codexViewModel.refresh(false, result) }
                 }
             }
             if (refreshOnForeground(requests) && !currentSheetOpen &&
@@ -325,7 +331,6 @@ fun AgenTApp(
             onRefresh = {
                 val cursorConnected = account != null && !account.tokenExpired
                 val codexConnected = codexState.credential?.let { !it.expired && !it.invalid } == true
-                val publicLoaded = codexState.publicResets != null
                 val parts = buildSet {
                     add("cursor-status"); add("codex-status")
                     UsageProvider.entries.forEach { source ->
@@ -334,7 +339,7 @@ fun AgenTApp(
                     }
                     if (cursorConnected) { add("cursor-usage"); add("cursor-tasks") }
                     if (codexConnected) add("codex-usage")
-                    if (publicLoaded) add("public-resets")
+                    add("public-resets")
                 }
                 val batch = OperationFeedback.batch(parts)
                 UsageProvider.entries.forEach { source ->
@@ -347,10 +352,10 @@ fun AgenTApp(
                 }
                 viewModel.refreshStatus(true, true) { batch.finish("cursor-status", it == RefreshResult.Updated) }
                 codexViewModel.refreshStatus(true) { batch.finish("codex-status", it == RefreshResult.Updated) }
-                if (codexConnected) codexViewModel.refresh(true, { batch.finish("codex-usage", it == RefreshResult.Updated) }, includePublicResets = false)
-                if (publicLoaded) codexViewModel.refreshPublicResets(true) { batch.finish("public-resets", it) }
+                if (codexConnected) codexViewModel.refresh(true) { batch.finish("codex-usage", it == RefreshResult.Updated) }
+                codexViewModel.refreshPublicResets(true) { batch.finish("public-resets", it) }
             },
-            onRefreshCodex = { codexViewModel.refresh(true, { if (it == RefreshResult.Updated) OperationFeedback.success() }, includePublicResets = false) },
+            onRefreshCodex = { codexViewModel.refresh(true) { if (it == RefreshResult.Updated) OperationFeedback.success() } },
             onManageCodex = { openTokenManagement(preferred = com.lamuier.agenT.model.TokenProvider.Codex) },
             onManageAccount = { openTokenManagement(preferred = com.lamuier.agenT.model.TokenProvider.Cursor) },
             onShowSettings = { showSettings = true },
@@ -390,7 +395,7 @@ fun AgenTApp(
                 val confirmed = { OperationFeedback.success(); done() }
                 if (provider == com.lamuier.agenT.model.TokenProvider.Cursor) {
                     val current = account
-                    if (current == null) viewModel.addAccount(CURSOR_LOCAL_ACCOUNT_NAME, token, confirmed)
+                    if (current == null) viewModel.addAccount(appContext.getString(R.string.agent_service_cursor_title), token, confirmed)
                     else viewModel.updateAccount(current.id, null, token, confirmed)
                 } else if (provider == TokenProvider.Codex) codexViewModel.saveCredential(token, "", confirmed)
                 else providersViewModel.save(UsageProvider.entries.first { it.tokenProvider == provider }, token,
@@ -526,5 +531,3 @@ fun AgenTApp(
 
     }
 }
-
-private const val CURSOR_LOCAL_ACCOUNT_NAME = "Cursor"

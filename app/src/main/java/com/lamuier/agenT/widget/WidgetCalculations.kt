@@ -36,7 +36,7 @@ internal object WidgetCalculations {
         }.orEmpty()
         return buildList {
             for (index in 0 until maxOf(cursorItems.size, codexItems.size)) {
-                cursorItems.getOrNull(index)?.let { add("Cursor · ${it.first}" to it.second) }
+                cursorItems.getOrNull(index)?.let { add("Grok Build · ${it.first}" to it.second) }
                 codexItems.getOrNull(index)?.let { add("Codex · ${it.first}" to it.second) }
                 if (size >= limit) break
             }

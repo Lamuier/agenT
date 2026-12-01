@@ -24,7 +24,7 @@ internal fun DashboardTabScopeBadge(scope: DashboardTabScope) {
         DashboardTabScope.Common -> scheme.primaryContainer to scheme.onPrimaryContainer
         DashboardTabScope.Cursor -> if (dark) Color(0xFF3A3025) to Color(0xFFF2CB95)
             else Color(0xFFF2E6D4) to Color(0xFF73512D)
-        DashboardTabScope.Codex -> if (dark) Color(0xFF203C36) to Color(0xFF94D6C4)
+        DashboardTabScope.Public -> if (dark) Color(0xFF203C36) to Color(0xFF94D6C4)
             else Color(0xFFE1EFEC) to Color(0xFF2A6358)
     }
     Surface(shape = RoundedCornerShape(5.dp), color = background, contentColor = foreground) {

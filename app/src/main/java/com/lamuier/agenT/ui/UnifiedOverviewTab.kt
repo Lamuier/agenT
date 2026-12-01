@@ -56,9 +56,10 @@ internal fun UnifiedOverviewTab(state: AppUiState, codex: CodexQuotaUiState, onO
     providers: ProvidersUiState = ProvidersUiState(false), onManageProvider: (UsageProvider) -> Unit = {}) {
     val visibleSources = configuredSourceIds(state.accounts.isNotEmpty(), codex.credential != null, providers)
     val zone = LocalDisplayZone.current
+    val grokBuildTitle = stringResource(R.string.agent_service_cursor_title)
     val fontScale = LocalDensity.current.fontScale
     val cursorCard: @Composable (Modifier) -> Unit = { modifier ->
-        AssistantOverviewCard("Cursor", state.usage?.plan?.name, state.serviceStatus, modifier) {
+        AssistantOverviewCard(grokBuildTitle, state.usage?.plan?.name, state.serviceStatus, modifier, tag = "overview-Cursor") {
             val account = state.accounts.firstOrNull { it.id == state.selectedAccountId }
             val usage = state.usage?.takeUnless { account?.tokenExpired == true }
             when {
@@ -138,7 +139,7 @@ internal fun UnifiedOverviewTab(state: AppUiState, codex: CodexQuotaUiState, onO
             val modules = cards + buildList<@Composable (Modifier) -> Unit> {
                 if ("cursor" in visibleSources) add { modifier -> OverviewTasksCard(state, modifier) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Tasks) } }
                 if ("codex" in visibleSources) add { modifier -> OverviewResetCard(codex, modifier) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Resets) } }
-                if ("cursor" in visibleSources) add { modifier -> OverviewStatusCard("Cursor", state.serviceStatus, modifier) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Status) } }
+                if ("cursor" in visibleSources) add { modifier -> OverviewStatusCard(grokBuildTitle, state.serviceStatus, modifier) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Status) } }
                 if ("codex" in visibleSources) add { modifier -> OverviewStatusCard("Codex", codex.serviceStatus, modifier) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Status) } }
             }
             AdaptiveTabContent { EqualHeightCardGrid(columns, modules) }
@@ -148,7 +149,7 @@ internal fun UnifiedOverviewTab(state: AppUiState, codex: CodexQuotaUiState, onO
                     cards.filterIndexed { index, _ -> index % 2 == 0 }.forEach { it(Modifier.fillMaxWidth()) }
                     if (LocalPaneArrangement.current == PaneArrangement.Columns && "cursor" in visibleSources) {
                         OverviewTasksCard(state) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Tasks) }
-                        OverviewStatusCard("Cursor", state.serviceStatus) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Status) }
+                        OverviewStatusCard(grokBuildTitle, state.serviceStatus) { onOpenTab(com.lamuier.agenT.model.DashboardTab.Status) }
                     }
                 },
                 secondary = {
@@ -166,7 +167,7 @@ internal fun UnifiedOverviewTab(state: AppUiState, codex: CodexQuotaUiState, onO
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AssistantOverviewCard(name: String, plan: String?, status: ServiceStatus?, modifier: Modifier,
-    content: @Composable ColumnScope.() -> Unit) {
+    tag: String = "overview-$name", content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalPulseChartColors.current
     val statusColor = when (status?.indicator) {
         StatusIndicator.None -> colors.healthy
@@ -194,7 +195,7 @@ internal fun AssistantOverviewCard(name: String, plan: String?, status: ServiceS
                 color = statusColor, maxLines = 2)
         }
     }
-    Surface(modifier.testTag("overview-$name"), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier.testTag(tag), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             if (LocalDensity.current.fontScale > 1.3f) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 identity(); serviceState()
@@ -345,10 +346,12 @@ private fun OverviewStatusCard(name: String, status: ServiceStatus?, modifier: M
 @Composable
 private fun OverviewResetCard(state: CodexQuotaUiState, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val zone = LocalDisplayZone.current
-    val snapshot = state.publicResets
-    val events = remember(snapshot?.events, zone) {
-        val week = com.lamuier.agenT.codex.CodexResetPeriods.range(com.lamuier.agenT.codex.CodexResetPeriod.Week,
-            java.time.Instant.now(), zone, null)
+    val resetData = state.publicResetData?.providers?.get(com.lamuier.agenT.codex.PublicResetProvider.Codex)
+    val snapshot = resetData?.primary ?: state.publicResets
+    val sourceState = resetData?.sourceStates?.get(com.lamuier.agenT.codex.PublicResetSource.WhenResetCodex)
+    val week = com.lamuier.agenT.codex.CodexResetPeriods.range(com.lamuier.agenT.codex.CodexResetPeriod.Week,
+        java.time.Instant.now(), zone, null)
+    val events = remember(snapshot?.events, week) {
         com.lamuier.agenT.codex.CodexResetTimeline.entries(snapshot?.events.orEmpty(), week)
     }
     OverviewPanel(stringResource(R.string.overview_weekly_resets), stringResource(R.string.overview_open_resets), onOpen, modifier) {
@@ -361,6 +364,9 @@ private fun OverviewResetCard(state: CodexQuotaUiState, modifier: Modifier = Mod
         }
         Text(stringResource(R.string.reset_api_count_hint), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        snapshot?.let { OverviewFreshness(java.time.Instant.ofEpochMilli(it.fetchedAt).toString(), it.fromCache || state.publicResetsError != null) }
+        snapshot?.let {
+            val cached = sourceState?.let { it.stale || it.failed } ?: (it.fromCache || state.publicResetsError != null)
+            OverviewFreshness(java.time.Instant.ofEpochMilli(it.fetchedAt).toString(), cached)
+        }
     }
 }

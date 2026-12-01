@@ -2,35 +2,35 @@
 
 > 本文件适用于 agenT Android 应用（包名 `com.lamuier.agenT`）。**中文** | [English](PRIVACY.en.md)
 
-**生效日期：2026-11-20**
+**生效日期：2026-12-01**
 
-agenT 是一款本地优先的 AI 服务用量应用，在本机展示 Cursor、Codex、DeepSeek API 与 Kimi Code 的用量、任务、重置和服务状态：不内置任何第三方统计、广告、崩溃收集 SDK，没有账号体系，没有自建服务端。以下是数据处理的完整说明。
+agenT 是一款本地优先的 AI 服务用量应用，在本机展示 Grok Build、Codex、DeepSeek API 与 Kimi Code 的用量、任务、重置和服务状态：不内置任何第三方统计、广告、崩溃收集 SDK，没有账号体系，没有自建服务端。以下是数据处理的完整说明。
 
 ## 我们收集哪些数据
 
-**开发者不收集个人数据。** 应用在本机处理凭据、缓存和观察记录，并将认证凭据发送给对应的官方服务以查询数据。官方服务和第三方公共 API 提供方可接触请求中的 IP 地址、User-Agent 等正常网络信息，其数据处理受各自政策约束。
+**开发者不收集个人数据。** 应用在本机处理凭据、缓存和观察记录，并将认证凭据发送给对应的官方服务以查询数据。官方服务和第三方公告来源可接触请求中的 IP 地址、User-Agent 等正常网络信息，其数据处理受各自政策约束。
 
 ## 应用处理的数据
 
 | 数据 | 用途 | 存储方式 | 应用发送或上传的内容 |
 | --- | --- | --- | --- |
-| Cursor Access Token | 查询 Cursor 账号、用量与云端任务列表 | Android Keystore AES-GCM 加密，保存在应用私有目录 | 仅作为认证凭据发往 Cursor 官方接口 |
+| Grok Build Access Token | 查询 Grok Build 账号、用量与云端任务列表 | Android Keystore AES-GCM 加密，保存在应用私有目录 | 仅作为认证凭据发往 Grok Build 官方接口 |
 | Codex / ChatGPT OAuth Access Token 与工作区 Account ID | 查询 Codex 限流窗口 | Android Keystore AES-GCM 加密，保存在应用私有目录 | Token 仅作为认证信息发往 `chatgpt.com/backend-api/wham/usage`。Account ID 优先使用已保存值；没有已保存值时从 Token 的工作区声明读取，并作为 `ChatGPT-Account-ID` 发送。Token 不含该声明时不发送此头 |
 | DeepSeek API Key、Kimi Code API Key 与区域 | 查询对应服务余额或订阅额度 | Android Keystore AES-GCM 加密，保存在应用私有目录 | 仅发往对应服务固定官方接口（见下文专节） |
 | 账号别名 | 本地标识账号。新建账号写入固定名称，更新 Token 时保留已有名称，界面不再收集 | Android Keystore AES-GCM 加密 | 不上传 |
-| Cursor / Codex 用量摘要（套餐、额度、百分比、窗口与重置时间、Credits、按模型 Token、Grok Bot 周额度等） | 界面、小组件、通知与离线回显 | Android Keystore AES-GCM 加密缓存，只保存解析后的摘要 | 不上传摘要或原始响应 |
+| Grok Build / Codex 用量摘要（套餐、额度、百分比、窗口与重置时间、Credits、按模型 Token、Grok Bot 周额度等） | 界面、小组件、通知与离线回显 | Android Keystore AES-GCM 加密缓存，只保存解析后的摘要 | 不上传摘要或原始响应 |
 | 本机用量观察（解析后的数字、UTC 时间戳、周期边界与重置时间） | 观察趋势与条件节奏估算 | Android Keystore AES-GCM 加密，保存在禁止备份目录 | 不上传；采集控制与保存期限见[本机用量观察](#本机用量观察) |
 | 云端任务摘要及本机观察 / 确认状态（任务名、状态、来源、分支、PR 链接、增删行数与观察时间等） | 任务页与实时活动、避免重复提示 | 按账号和凭据修订号进行 Android Keystore AES-GCM 加密缓存 | 不上传本机观察或确认记录；不抓取完整任务对话 |
 | 旧 Codex 个人重置历史、订阅月起始日与最新窗口观察快照 | 存储兼容、订阅月筛选与窗口重置提醒 | Android Keystore AES-GCM 加密，按用户 / 工作区身份摘要隔离 | 不上传 |
-| Cursor / Codex / DeepSeek / Kimi 公开服务状态（组件名、状态、事件摘要） | 状态页、概览、小组件与通知 | 最近一次成功结果明文缓存在应用私有目录 | 公开查询不携带 Token、API Key 或 Account ID |
+| Grok Build / Codex / DeepSeek / Kimi 公开服务状态（组件名、状态、事件摘要） | 状态页、概览、小组件与通知 | 最近一次成功结果明文缓存在应用私有目录 | 公开查询不携带 Token、API Key 或 Account ID |
 | 公共重置公告 / 观测 | 重置统计、列表与热力图 | 解析后的公开字段明文缓存在应用私有目录 | 匿名查询不携带 Token、Account ID 或个人记录 |
 | 界面与通知偏好、小组件分页偏好、提醒去重标识 | 保留设置、避免重复提醒 | 应用私有 SharedPreferences 与 Jetpack DataStore；这些设置和去重元数据未加密，不含 Token | 不上传 |
 
 ## 本机用量观察
 
-采集**默认开启**。成功的 Cursor / Codex 实时用量查询可记录解析后的数字、UTC 时间戳及相应周期信息；缓存回显和失败请求不产生样本。记录按服务及账号的单向身份摘要隔离，不包含原始 Token 或完整响应。采集复用前台、通知和小组件已有的刷新，不增加轮询。
+采集**默认开启**。成功的 Grok Build / Codex 实时用量查询可记录解析后的数字、UTC 时间戳及相应周期信息；缓存回显和失败请求不产生样本。记录按服务及账号的单向身份摘要隔离，不包含原始 Token 或完整响应。采集复用前台、通知和小组件已有的刷新，不增加轮询。
 
-观察按 UTC 日保存，加密保留最近 90 天；同一额度窗口内、数值未下降的五分钟采样桶会合并，每个日文件最多 1000 个点。过期日文件在下一次历史读取或采样写入时清理。记录使用 Android Keystore AES-GCM 加密，保存在应用私有的禁止备份目录。用量页只为 Cursor 绘制 7 / 30 / 90 天趋势；Codex 不绘制该趋势，近期样本仍用于窗口节奏估算。DeepSeek 与 Kimi Code 不写入这套观察记录。
+观察按 UTC 日保存，加密保留最近 90 天；同一额度窗口内、数值未下降的五分钟采样桶会合并，每个日文件最多 1000 个点。过期日文件在下一次历史读取或采样写入时清理。记录使用 Android Keystore AES-GCM 加密，保存在应用私有的禁止备份目录。用量页只为 Grok Build 绘制 7 / 30 / 90 天趋势；Codex 不绘制该趋势，近期样本仍用于窗口节奏估算。DeepSeek 与 Kimi Code 不写入这套观察记录。
 
 可在「设置 → 服务连接」关闭采集或清空历史。关闭后保留已有历史，并使此前在途采集失效；清空会删除两项服务的观察历史并使在途采集失效。删除账号或凭据会清除对应服务的全部观察历史；可识别为同账号的 Token 续期保留历史，更新凭据导致身份变化时会清除该服务历史。
 
@@ -38,7 +38,7 @@ agenT 是一款本地优先的 AI 服务用量应用，在本机展示 Cursor、
 
 ## 重置记录与保存期限
 
-公共重置公告 / 观测从第三方 `https://codex-resets.com/api/v1/resets` 只读获取，启动时获取并按需刷新，缓存最多 500 条。页面、统计和热力图分别展示 API 标记为 `regular` 的普通重置与 `banked` 券发放记录；旧缓存可能缺少券发放时重新完整获取，失败保留已有缓存。它是第三方汇总，缺失日期不代表当天没有重置，发放记录数也不是券数量或余额。
+应用在前台匿名读取 Codex、Claude、Antigravity（Gemini）与 Grok 的公开重置公告。图表以 WhenReset 的原帖计数，同一次重置的不同原帖可能分别计数。三个辅助站提供补充记录和来源核对。应用分别缓存各来源最近一次成功取得的公开公告字段与更新时间，刷新失败时沿用缓存。重置券公告记录公开发放信息，个人券余额请以服务方为准。
 
 旧 Codex 个人重置历史最多保留 500 条，继续加密保存但不再展示；订阅月起始日继续用于筛选。用量同步只覆盖最新窗口观察快照，用于确认窗口重置提醒，不再追加到期刷新、余额或券事件历史。重置提醒与额度阈值提醒只在本机保存已发送周期或事件的去重标识，各自最多保留最近 500 条。
 
@@ -48,16 +48,16 @@ agenT 是一款本地优先的 AI 服务用量应用，在本机展示 Cursor、
 
 | 请求 | 域名 / 接口 | 认证信息 |
 | --- | --- | --- |
-| Cursor 账号、用量与任务 | `api2.cursor.sh`、`cursor.com` | Cursor Token |
+| Grok Build 账号、用量与任务 | `api2.cursor.sh`、`cursor.com` | 用量接口使用 Bearer Token。`cursor.com` 的账号和任务请求使用由 Token 和其主体声明中的用户 ID 组成的 `WorkosCursorSessionToken` Cookie |
 | Codex 用量 | `chatgpt.com/backend-api/wham/usage` | Codex Token，以及已保存的 Account ID 或从 Token 读取的工作区声明 |
-| Cursor / Codex / DeepSeek / Kimi 官方状态 | `data.x.ai`（Cursor；Cursor 组件尚未发布时回退 `status.cursor.com`）、`status.openai.com`、`status.deepseek.com`、`status.moonshot.cn` | 不携带 Token、API Key 或 Account ID |
-| 第三方公共重置记录 | `codex-resets.com/api/v1/resets` | 不携带 Token、Account ID 或个人记录；仅分页 / 条件缓存参数 |
+| Grok Build / Codex / DeepSeek / Kimi 官方状态 | `data.x.ai`（Grok Build，状态摘要不可用或缺少相应组件时回退 `status.cursor.com`）、`status.openai.com`、`status.deepseek.com`、`status.moonshot.cn` | 不携带 Token、API Key 或 Account ID |
+| 第三方公共重置公告 | `whenreset.dev/api/reset-feed`、`codex-resets.com/api/v1/resets`、`claude-resets.com/api/resets`、`antigravity-resets.com/api/v1/resets` | 匿名。请求参数用于公开服务筛选、分页或条件缓存 |
 
 凭据只发送给对应服务，不随公开状态、公共重置请求或网页外链发送。应用自身的 HTTP 客户端强制 HTTPS、禁止明文传输并拒绝重定向。
 
-任务对话、PR、官方状态页和公共重置来源链接先通过允许列表校验，再交给系统浏览器的 Custom Tabs；不可用时尝试系统浏览器打开。允许来源包括 `cursor.com` 及其子域（无查询串的任意路径，或仅 `/agents?id=<bcId>`）、`github.com` 及其子域、`status.x.ai`、`status.cursor.com`、`status.openai.com`、`status.deepseek.com`、`status.moonshot.cn`、`stspg.io` 及其子域、`codex-resets.com`，固定控制台地址 `https://platform.deepseek.com/` 与 `https://www.kimi.com/code/console`，以及经过路径校验的 `x.com` / `twitter.com` 的 `thsottiaux` 原帖。网页请求使用浏览器自己的登录态，并受浏览器和网页服务的数据政策约束。
+任务对话、PR、官方状态页和公共重置来源链接经过允许列表校验后交给系统浏览器。公共公告可打开经过路径校验的 X / Twitter 原帖及固定的来源站点页面。网页请求使用浏览器自己的登录态，受浏览器和网站的数据政策约束。
 
-应用不向开发者服务器上传个人凭据、记录或分析数据，也不向第三方公共 API 上传这些数据。
+应用不向开发者服务器上传个人凭据、记录或分析数据，也不向第三方公告来源上传这些数据。
 
 ## DeepSeek API 与 Kimi Code
 
@@ -91,14 +91,14 @@ AndroidX 另合并 `com.lamuier.agenT.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`�
 | 操作 | 对本机数据的影响 |
 | --- | --- |
 | 在「设置 → 服务连接」关闭用量观察采集 | 停止追加观察，保留已有历史；服务查询仍按各自刷新设置执行 |
-| 在同一位置清空用量观察历史 | 删除 Cursor 与 Codex 的观察历史，使在途采集失效；后续样本按采集开关生成 |
-| 删除 Cursor 账号 | 删除该账号的凭据、用量 / 任务缓存，并清除全部 Cursor 本机用量观察 |
+| 在同一位置清空用量观察历史 | 删除 Grok Build 与 Codex 的观察历史，使在途采集失效；后续样本按采集开关生成 |
+| 删除 Grok Build 账号 | 删除该账号的凭据、用量 / 任务缓存，并清除全部 Grok Build 本机用量观察 |
 | 删除 Codex 凭据 | 删除凭据、用量缓存、旧个人重置记录、订阅月设置、窗口观察快照及全部 Codex 本机用量观察；无关的公开重置缓存保留 |
 | 删除 DeepSeek API 或 Kimi Code 连接 | 删除对应凭据及私有用量 / 额度缓存；无关的公开状态缓存保留 |
-| 升级到移除 Antigravity 支持的版本后首次启动 | 删除本机已保存的 Antigravity 授权、额度缓存，以及用量页和组件中指向该来源的选择；不向任何服务器发送这些数据 |
+| 从支持 Antigravity 个人用量连接的旧版升级后首次启动 | 删除本机已保存的 Antigravity 授权、额度缓存，以及用量页和组件中指向该来源的旧选择。清理在本机完成 |
 | 在实时活动中确认任务结束提示 | 保存本机确认状态，清除对应结束提示；任务列表继续展示已有任务记录 |
 
-删除本机凭据不会在官方服务上撤销 Token；若要撤销，请在对应服务中管理。普通设置和提醒去重元数据通过清除应用数据或卸载删除。
+删除本机凭据不会在官方服务上撤销 Token；若要撤销，请在对应服务中管理。公开重置公告缓存独立于个人服务连接。清除应用数据或卸载会删除这些缓存、普通设置和提醒去重元数据。
 
 ## 卸载
 

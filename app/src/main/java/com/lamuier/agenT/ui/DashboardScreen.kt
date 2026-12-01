@@ -218,7 +218,7 @@ internal fun DashboardScreen(
         }
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val refreshBusy = dashboardRefreshBusy(state, codexState) || providers.busy
+    val refreshBusy = dashboardRefreshBusy(state, codexState) || providers.busy || codexState.refreshingPublicResets
     val refreshBusyUpdated by rememberUpdatedState(refreshBusy)
     var refreshSource by remember { mutableStateOf<DashboardRefreshSource?>(null) }
     val startRefresh: (DashboardRefreshSource) -> Unit = { source ->

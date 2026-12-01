@@ -4,6 +4,14 @@
 
 The Chinese [CHANGELOG.md](CHANGELOG.md) is canonical.
 
+## 1.8.2 — 2026-12-01
+
+> Version decision: 1.8.1 → 1.8.2 as specified by the maintainer, with `versionCode` increased from 16 to 17. The package ID, signing certificate, and local data format support in-place upgrades from builds signed with the same certificate.
+
+- Rename Cursor to Grok Build in the app, notifications, and localized widgets. Existing account and cloud task connections carry over. The Status page recognizes both current and legacy component names.
+- Browse public Codex, Claude, Antigravity (Gemini), and Grok announcements without credentials. Switch services to view period counts and heatmaps. WhenReset RSS provides the primary announcements, with three trackers for cross-checks and additional records. Charts count original posts from the primary feeds, and Grok Bot-only announcements identify their scope.
+- Each announcement source refreshes and caches independently. A failed refresh retains the last successful result. Update the bilingual privacy policy and related documentation.
+
 ## 1.8.1 — 2026-11-20
 
 > Version decision: 1.8.0 → 1.8.1 (`Z` patch, `versionCode` 15 → 16). Token management no longer asks for a Cursor account alias or a ChatGPT Account ID, and this adds no business capability. Saved local names, saved Account IDs, the package ID, original signing key and permissions stay compatible, so existing installs upgrade in place.

@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.IOException
 
-class AccountRevisionChangedException : IOException("Cursor 账号已发生变化，已忽略旧请求结果")
+class AccountRevisionChangedException : IOException("Grok Build 账号已发生变化，已忽略旧请求结果")
 
 class CursorRepository(context: Context) {
     private val appContext = context.applicationContext

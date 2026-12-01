@@ -39,7 +39,7 @@ class WidgetCalculationsTest {
         val codex = serviceStatus(components = listOf(
             component("web", "Codex Web", ComponentStatus.Operational),
             component("cli", "CLI", ComponentStatus.Operational)))
-        assertEquals(listOf("Cursor · IDE", "Codex · Codex Web", "Cursor · Cloud Agents", "Codex · CLI"),
+        assertEquals(listOf("Grok Build · IDE", "Codex · Codex Web", "Grok Build · Cloud Agents", "Codex · CLI"),
             WidgetCalculations.combinedComponents(cursor, codex, 4).map { it.first })
         assertEquals(2, WidgetCalculations.combinedComponents(null, codex, 2).size)
         assertEquals(emptyList<Pair<String, ComponentStatus>>(), WidgetCalculations.combinedComponents(cursor, codex, 0))

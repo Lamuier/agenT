@@ -13,9 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -37,6 +39,29 @@ internal val LocalResetNow = staticCompositionLocalOf<Instant?> { null }
 internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) -> Unit,
     onRefreshPublicResets: (Boolean) -> Unit = {}, active: Boolean = true,
     onOpenFailed: (String) -> Unit = {}) {
+    var provider by rememberSaveable { mutableStateOf(PublicResetProvider.Codex) }
+    val providerStates = rememberSaveableStateHolder()
+    val feedback = LocalAppFeedback.current
+    providerStates.SaveableStateProvider(provider.name) {
+        ResetProviderDashboard(state, provider, onSubscriptionDay, onRefreshPublicResets, active, onOpenFailed) {
+            if (provider != it) {
+                provider = it
+                feedback.selection()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResetProviderDashboard(
+    state: CodexQuotaUiState,
+    provider: PublicResetProvider,
+    onSubscriptionDay: (Int) -> Unit,
+    onRefreshPublicResets: (Boolean) -> Unit,
+    active: Boolean,
+    onOpenFailed: (String) -> Unit,
+    onSelectProvider: (PublicResetProvider) -> Unit,
+) {
     val zone = LocalDisplayZone.current
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -52,15 +77,17 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
     var expandedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val feedback = LocalAppFeedback.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    LaunchedEffect(active) { if (active) onRefreshPublicResets(false) }
     LaunchedEffect(fixedNow, active, lifecycleOwner) {
         if (fixedNow == null && active) lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) { clock = Instant.now(); delay(60_000) }
         }
     }
+    val supportsSubscription = provider == PublicResetProvider.Codex
     val anchor = state.resetLedger?.subscriptionDay
     val range = CodexResetPeriods.range(period, now, zone, anchor)
-    val snapshot = state.publicResets
+    val providerData = state.publicResetData?.providers?.get(provider)
+    val snapshot = providerData?.primary ?: state.publicResets.takeIf { supportsSubscription }
+    val sources = PublicResetSource.entries.filter { it.provider == provider }
     val periodEntries = remember(snapshot?.events, range) { CodexResetTimeline.entries(snapshot?.events.orEmpty(), range) }
     val metrics = remember(snapshot?.events, range, now.atZone(zone).toLocalDate(), zone) {
         if (snapshot != null && range != null) resetDashboardData(snapshot.events, range, now, zone) else null
@@ -74,6 +101,12 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
         selectedDay?.let { day -> allEntries.filter { Instant.ofEpochSecond(it.at).atZone(zone).toLocalDate() == day } }.orEmpty()
     }
     val visibleEntries = if (selectedDay == null) periodEntries else dayEntries
+    val supplementalEntries = remember(providerData?.auxiliary, selectedDay, range, zone) {
+        val supplementalRange = selectedDay?.let {
+            CodexResetRange(it.atStartOfDay(zone).toEpochSecond(), it.plusDays(1).atStartOfDay(zone).toEpochSecond())
+        } ?: range
+        CodexResetTimeline.entries(providerData?.auxiliary.orEmpty(), supplementalRange)
+    }
     AdaptiveLazyServiceContent(primary = {
         item(key = "summary") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -85,9 +118,14 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
                 }
             }
         }
+        item(key = "providers") {
+            ResetProviderCards(state, provider, zone, onSelectProvider)
+        }
         item(key = "period") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ResetPeriodSelector(period) { if (period != it) { period = it; selectedDay = null; feedback.selection() } }
+                ResetPeriodSelector(period, supportsSubscription) {
+                    if (period != it) { period = it; selectedDay = null; feedback.selection() }
+                }
                 range?.let { Text(resetStamp(it.start, zone, true) + " — " + resetStamp(it.end - 1, zone, true),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (period == CodexResetPeriod.Subscription) {
@@ -109,14 +147,24 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
             }
         }
         item(key = "public-status") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.reset_dash_public), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (snapshot != null) {
-                    Text((if (snapshot.fromCache || state.publicResetsError != null) stringResource(R.string.overview_cached) + " · " else "") +
-                        resetStamp(snapshot.fetchedAt / 1000, zone), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (snapshot.truncated) Text(stringResource(R.string.reset_dash_partial), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                } else Text(stringResource(if (state.refreshingPublicResets) R.string.action_refreshing else R.string.label_data_unavailable), style = MaterialTheme.typography.labelSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                sources.forEach { source ->
+                    val status = providerData?.sourceStates?.get(source)
+                    val fetchedAt = status?.fetchedAt ?: snapshot?.fetchedAt?.takeIf { source.primary }
+                    val fromCache = status?.let { it.stale || it.failed }
+                        ?: (source.primary && (snapshot?.fromCache == true || state.publicResetsError != null))
+                    Text(
+                        stringResource(
+                            R.string.reset_source_status,
+                            stringResource(sourceLabel(source)),
+                            resetSourceStatus(fetchedAt, fromCache, state.refreshingPublicResets, zone),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (snapshot?.truncated == true) Text(stringResource(R.string.reset_dash_partial),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
             }
         }
         item(key = "frequency") {
@@ -160,6 +208,17 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
                 expandedIds = if (entry.public.id in expandedIds) expandedIds - entry.public.id else expandedIds + entry.public.id
             }
         }
+        if (supplementalEntries.isNotEmpty()) {
+            item(key = "supplemental-heading") {
+                Text(stringResource(R.string.reset_auxiliary_heading), modifier = Modifier.testTag("reset-auxiliary-heading"),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            }
+            items(supplementalEntries, key = { "aux:" + it.public.id }) { entry ->
+                PublicResetCard(entry.public, zone, entry.public.id in expandedIds, supplemental = true, onOpenFailed = onOpenFailed) {
+                    expandedIds = if (entry.public.id in expandedIds) expandedIds - entry.public.id else expandedIds + entry.public.id
+                }
+            }
+        }
     }, primaryModifier = Modifier.testTag("reset-primary-list"), secondaryModifier = Modifier.testTag("reset-detail-list"))
     if (configuring) ResetAnchorDialog(anchor, onDismiss = { configuring = false }, onSave = { onSubscriptionDay(it); configuring = false })
     if (explaining) {
@@ -170,12 +229,12 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         listOf(R.string.reset_dash_chart_help, R.string.reset_api_count_hint, R.string.reset_public_boundary, R.string.reset_public_truncated,
                             R.string.reset_heatmap_boundary, R.string.reset_data_boundary).forEach { Text(stringResource(it)) }
-                        TextButton(onClick = {
-                            val opened = com.lamuier.agenT.util.CursorCustomTabs.open(context, CodexPublicResetLinks.CREDIT_URL)
-                            explainLinkFailed = !opened
-                            if (!opened) onOpenFailed(resources.getString(R.string.reset_public_link_error))
-                        }) {
-                            Text(stringResource(R.string.reset_public_credit))
+                        sources.forEach { source ->
+                            TextButton(onClick = {
+                                val opened = com.lamuier.agenT.util.CursorCustomTabs.open(context, source.creditUrl)
+                                explainLinkFailed = !opened
+                                if (!opened) onOpenFailed(resources.getString(R.string.reset_public_link_error))
+                            }) { Text(stringResource(sourceLabel(source))) }
                         }
                     }
                     if (explainLinkFailed) {
@@ -199,7 +258,14 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
     }
 }
 
-@Composable private fun PublicResetCard(event: CodexPublicReset, zone: ZoneId, expanded: Boolean, onOpenFailed: (String) -> Unit = {}, onToggle: () -> Unit) {
+@Composable private fun PublicResetCard(
+    event: CodexPublicReset,
+    zone: ZoneId,
+    expanded: Boolean,
+    supplemental: Boolean = false,
+    onOpenFailed: (String) -> Unit = {},
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     val colors = resetChartColors()
@@ -207,13 +273,16 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
     val title = stringResource(if (event.type == "banked") R.string.reset_dash_banked else R.string.reset_dash_regular)
     val source = stringResource(if (event.sourceType == "observed") R.string.reset_dash_observed else R.string.reset_dash_announcement)
     val action = stringResource(if (expanded) R.string.reset_dash_collapse else R.string.reset_dash_expand)
-    Surface(onClick = onToggle, modifier = Modifier.fillMaxWidth().testTag("reset-record-" + event.id).semantics { stateDescription = action },
+    val tag = if (supplemental) "reset-auxiliary-record-" else "reset-record-"
+    Surface(onClick = onToggle, modifier = Modifier.fillMaxWidth().testTag(tag + event.id).semantics { stateDescription = action },
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     ResetTypeLabel(title, if (event.type == "banked") colors.banked else colors.regular)
-                    Text(resetStamp(event.at, zone) + " · " + source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val author = event.author?.takeIf { it.isNotBlank() }?.let { "@" + it.removePrefix("@") }
+                    Text(listOfNotNull(resetStamp(event.at, zone), source, author, event.scope).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, action)
             }
@@ -223,11 +292,14 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
                 Text(stringResource(if (event.sourceType == "observed") R.string.reset_public_observed else R.string.reset_public_announcement),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        val opened = com.lamuier.agenT.util.CursorCustomTabs.open(context, CodexPublicResetLinks.CREDIT_URL)
-                        linkFailed = !opened
-                        if (!opened) onOpenFailed(resources.getString(R.string.reset_public_link_error))
-                    }) { Text(stringResource(R.string.reset_public_credit)) }
+                    val sources = event.sources.ifEmpty { setOf(PublicResetSource.CodexResets) }
+                    sources.sortedBy { it.ordinal }.forEach { source ->
+                        TextButton(onClick = {
+                            val opened = com.lamuier.agenT.util.CursorCustomTabs.open(context, source.creditUrl)
+                            linkFailed = !opened
+                            if (!opened) onOpenFailed(resources.getString(R.string.reset_public_link_error))
+                        }) { Text(stringResource(sourceLabel(source))) }
+                    }
                     event.url?.let { url -> TextButton(onClick = {
                         val opened = com.lamuier.agenT.util.CursorCustomTabs.open(context, url)
                         linkFailed = !opened
@@ -240,12 +312,13 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
     }
 }
 
-@Composable private fun ResetPeriodSelector(period: CodexResetPeriod, onSelect: (CodexResetPeriod) -> Unit) {
+@Composable private fun ResetPeriodSelector(period: CodexResetPeriod, supportsSubscription: Boolean, onSelect: (CodexResetPeriod) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("reset-period-selector")) { Text(stringResource(periodLabel(period)) + " ▾") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            CodexResetPeriod.entries.forEach { item -> DropdownMenuItem(text = { Text(stringResource(periodLabel(item))) },
+            CodexResetPeriod.entries.filter { supportsSubscription || it != CodexResetPeriod.Subscription }
+                .forEach { item -> DropdownMenuItem(text = { Text(stringResource(periodLabel(item))) },
                 modifier = Modifier.testTag("reset-period-" + item.name), onClick = { expanded = false; onSelect(item) }) }
         }
     }
@@ -261,6 +334,79 @@ internal fun CodexResetTab(state: CodexQuotaUiState, onSubscriptionDay: (Int) ->
         confirmButton = { TextButton(onClick = { onSave(day.toInt()) }, enabled = day.toIntOrNull()?.let { it in 1..31 } == true) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } })
 }
+@Composable
+private fun ResetProviderCards(
+    state: CodexQuotaUiState,
+    selectedProvider: PublicResetProvider,
+    zone: ZoneId,
+    onSelect: (PublicResetProvider) -> Unit,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 280.dp && fontScale <= 1.3f) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PublicResetProvider.entries.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { provider ->
+                        val data = state.publicResetData?.providers?.get(provider)
+                        val primary = data?.primary ?: state.publicResets.takeIf { provider == PublicResetProvider.Codex }
+                        val primaryState = data?.sourceStates?.entries?.firstOrNull { it.key.primary }?.value
+                        val selectedProviderCard = selectedProvider == provider
+                        val supplemental = data?.auxiliary.orEmpty().maxByOrNull { it.at }.takeIf { primary == null }
+                        val helper = supplemental?.sources?.firstOrNull { !it.primary }
+                        val summaryState = helper?.let { data?.sourceStates?.get(it) } ?: primaryState
+                        val fromCache = summaryState?.let { it.stale || it.failed }
+                            ?: (primary?.fromCache == true || state.publicResetsError != null)
+                        val latest = primary?.events?.maxByOrNull { it.at } ?: supplemental
+                        Surface(
+                            onClick = { onSelect(provider) },
+                            modifier = Modifier.weight(1f).testTag("reset-provider-${provider.name}")
+                                .semantics { selected = selectedProviderCard },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selectedProviderCard) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(stringResource(providerLabel(provider)), style = MaterialTheme.typography.titleSmall)
+                                val latestLabel = latest?.let { event ->
+                                    listOfNotNull(resetStamp(event.at, zone), event.scope, helper?.let { stringResource(sourceLabel(it)) })
+                                        .joinToString(" · ")
+                                } ?: if (primary == null) "—" else stringResource(R.string.reset_provider_empty)
+                                Text(latestLabel, style = MaterialTheme.typography.bodySmall)
+                                Text(resetSourceStatus(summaryState?.fetchedAt ?: primary?.fetchedAt, fromCache,
+                                    state.refreshingPublicResets, zone), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun resetSourceStatus(fetchedAt: Long?, fromCache: Boolean, loading: Boolean, zone: ZoneId): String {
+    if (fetchedAt == null) return stringResource(if (loading) R.string.action_refreshing else R.string.label_data_unavailable)
+    val time = resetStamp(fetchedAt / 1000, zone)
+    return stringResource(if (fromCache) R.string.reset_source_cached else R.string.reset_source_checked, time)
+}
+
+private fun providerLabel(provider: PublicResetProvider) = when (provider) {
+    PublicResetProvider.Codex -> R.string.reset_provider_codex
+    PublicResetProvider.Claude -> R.string.reset_provider_claude
+    PublicResetProvider.Antigravity -> R.string.reset_provider_antigravity
+    PublicResetProvider.Grok -> R.string.reset_provider_grok
+}
+
+private fun sourceLabel(source: PublicResetSource) = when (source) {
+    PublicResetSource.WhenResetCodex, PublicResetSource.WhenResetClaude,
+    PublicResetSource.WhenResetAntigravity, PublicResetSource.WhenResetGrok -> R.string.reset_dash_public
+    PublicResetSource.CodexResets -> R.string.reset_public_credit
+    PublicResetSource.ClaudeResets -> R.string.reset_source_claude
+    PublicResetSource.AntigravityResets -> R.string.reset_source_antigravity
+}
+
 private val HEATMAP_RANGE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd")
 private val RESET_DATE_ONLY_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 private val RESET_DATE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd HH:mm")

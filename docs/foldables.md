@@ -28,11 +28,11 @@
 
 | 页面 | 宽窗口 / 可分隔区域的内容 |
 | --- | --- |
-| 概览 | 手机保留额度摘要；平板增加近期任务、本周重置和服务状态。较宽窗口两列、宽横屏三列，同一行卡片等高，末行空位不拉宽；摘要可直达对应页面 |
+| 概览 | 手机保留额度摘要；平板增加近期任务、Codex 本周重置公告和服务状态。较宽窗口两列、宽横屏三列，同一行卡片等高，末行空位不拉宽；摘要可直达对应页面 |
 | 用量 | 宽窗口左侧摘要栏约 320dp，来源纵向排列，右侧为所选来源明细；小窗、窄窗口和未配置来源回到单栏 |
 | 状态 | 宽窗口服务摘要 / 筛选栏约 320dp，其余为所选服务详情；足够宽的详情区域将组件排成两列，窄窗口使用单列 |
-| 任务 | 约 40% 列表 + 60% 详情；Cursor 详情展开完整任务元数据 |
-| 重置 | 约 38% API 普通重置与券发放统计 + 62% 日历与日期 / 周期记录，给热力图更多宽度；月份与周期选项换行展示 |
+| 任务 | 约 40% 列表 + 60% 详情；Grok Build 详情展开完整任务元数据 |
+| 重置 | 约 38% 服务卡与统计 + 62% 日历及日期 / 周期记录，给热力图更多宽度。服务卡在可用宽度至少 280dp、字号不超过 130% 时两列显示，其余情况纵向排列 |
 | 设置 | 普通平板的分类栏保持约 280dp，内容使用剩余空间；物理折痕优先于固定栏宽，空间不足时使用原分类导航 |
 | Token 与确认弹窗 | 单个安全区域，折叠姿态下弹窗使用完整窗口坐标再定位内容 |
 
@@ -46,7 +46,8 @@
 
 - [FoldableLayoutTest](../app/src/test/java/com/lamuier/agenT/ui/FoldableLayoutTest.kt)：零宽度折痕、铰链遮挡、窗口原点、边界、大字号、小窗及多折痕计算。
 - [FoldableInteractionTest](../app/src/test/java/com/lamuier/agenT/ui/FoldableInteractionTest.kt)：真实 Compose 分区位置、姿态切换、窗口变窄与恢复、页面与筛选的状态恢复。
-- [TabletInteractionTest](../app/src/test/java/com/lamuier/agenT/ui/TabletInteractionTest.kt)：平板概览的信息可见性与跨页操作、任务详情字段和设置内容空间。
+- [TabletInteractionTest](../app/src/test/java/com/lamuier/agenT/ui/TabletInteractionTest.kt)：平板概览的信息可见性与跨页操作、任务详情字段、重置记录和设置内容空间。
+- [ResetDashboardTest](../app/src/test/java/com/lamuier/agenT/ui/ResetDashboardTest.kt) 覆盖重置页的大字号、服务与统计周期切换，以及状态恢复。
 - [TokenDraftViewModelTest](../app/src/test/java/com/lamuier/agenT/ui/TokenDraftViewModelTest.kt)：内存草稿重入、服务 / 凭据切换和清除。
 - [UiRenderTest](../app/src/test/java/com/lamuier/agenT/ui/UiRenderTest.kt)：手机、中等 / 宽窗口、800×1280 平板竖屏、1280×800 平板横屏、1600×1000 宽窗口、书本、桌面悬停、Flip 悬停、横屏和折叠大字号；覆盖五个主页面、设置及 Token 表单。
 

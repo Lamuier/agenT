@@ -12,6 +12,12 @@ agenT 本体以 [MIT](LICENSE) 开源。下表列出当前源码的主要组件�
 
 [Apache License 2.0 全文](https://www.apache.org/licenses/LICENSE-2.0)。Android 平台提供的 `org.json` 是系统 API；下表的 JSON-java 是 JVM 测试依赖，不随 Release APK 打包。
 
+## 公开重置数据 / Public reset data
+
+重置页使用 WhenReset 的公开 RSS，并通过 Claude Resets、Antigravity Resets 与 Codex Resets 补充和核对记录。应用按服务和时段展示选取的公开字段，并标注来源及可用的原帖链接。 [WhenReset](https://whenreset.dev/) · [Claude Resets](https://claude-resets.com/) · [Antigravity Resets](https://antigravity-resets.com/) · [Codex Resets](https://codex-resets.com/)
+
+Claude Resets 发布的目录、摘要和月度计数采用 CC BY 4.0。公告原文权利归原作者。 [Claude Resets 许可](https://claude-resets.com/llms.txt) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## 仅开发 / 测试使用
 
 | 组件 | 用途 | 当前依赖的上游许可 |

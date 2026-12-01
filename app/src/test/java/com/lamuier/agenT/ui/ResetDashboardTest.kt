@@ -10,6 +10,12 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import com.lamuier.agenT.R
+import com.lamuier.agenT.codex.CodexPublicResetSnapshot
+import com.lamuier.agenT.codex.PublicResetProvider
+import com.lamuier.agenT.codex.PublicResetProviderSnapshot
+import com.lamuier.agenT.codex.PublicResetSnapshot
+import com.lamuier.agenT.codex.PublicResetSource
+import com.lamuier.agenT.codex.PublicResetSourceState
 import com.lamuier.agenT.data.ThemeSettings
 import com.lamuier.agenT.qa.ReviewFixture
 import com.lamuier.agenT.ui.theme.*
@@ -87,6 +93,58 @@ class ResetDashboardTest {
         compose.onNodeWithText("PRIVATE_FAILURE").assertDoesNotExist()
         compose.onNodeWithTag("reset-refresh").performClick()
         compose.runOnIdle { assertEquals(1, refreshes) }
+    }
+
+    @Test fun switchesProvidersAndKeepsSupplementalPostsOutsideCounts() {
+        val existing = fixture.codex
+        val codex = requireNotNull(existing.publicResets)
+        val claude = codex.events.first().copy(
+            id = "claude-rss", type = "regular", provider = PublicResetProvider.Claude,
+            sources = setOf(PublicResetSource.WhenResetClaude),
+        )
+        val supplemental = claude.copy(
+            id = "claude-helper", type = "banked", sources = setOf(PublicResetSource.ClaudeResets),
+        )
+        val state = existing.copy(publicResetData = PublicResetSnapshot(mapOf(
+            PublicResetProvider.Codex to PublicResetProviderSnapshot(codex, emptyList(), emptyMap()),
+            PublicResetProvider.Claude to PublicResetProviderSnapshot(
+                CodexPublicResetSnapshot(listOf(claude), now.toEpochMilli()),
+                listOf(supplemental),
+                mapOf(PublicResetSource.WhenResetClaude to PublicResetSourceState(now.toEpochMilli(), true, true)),
+            ),
+        )))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            CompositionLocalProvider(LocalResetNow provides now, LocalDisplayZone provides ZoneOffset.UTC) {
+                AgenTTheme(ThemeSettings()) { CodexResetTab(state, {}) }
+            }
+        }
+        fun switchTo(provider: PublicResetProvider) {
+            compose.onNodeWithTag("reset-primary-list").performScrollToKey("providers")
+            compose.onNodeWithTag("reset-provider-${provider.name}").performScrollTo().performClick()
+        }
+        fun openPeriodMenu() {
+            compose.onNodeWithTag("reset-primary-list").performScrollToKey("period")
+            compose.onNodeWithTag("reset-period-selector").performClick()
+        }
+        switchTo(PublicResetProvider.Claude)
+        openPeriodMenu()
+        compose.onNodeWithTag("reset-period-Subscription").assertDoesNotExist()
+        compose.onNodeWithTag("reset-period-Month").performClick()
+        compose.onNodeWithTag("reset-primary-list").performScrollToKey("official-stats")
+        compose.onNodeWithTag("reset-count-regular").assert(hasAnyDescendant(hasText("1")))
+        compose.onNodeWithTag("reset-count-banked").assert(hasAnyDescendant(hasText("0")))
+        compose.onNodeWithTag("reset-primary-list").performScrollToKey("supplemental-heading")
+        compose.onNodeWithTag("reset-auxiliary-record-claude-helper").assertExists()
+
+        switchTo(PublicResetProvider.Codex)
+        openPeriodMenu()
+        compose.onNodeWithTag("reset-period-Subscription").assertExists()
+        compose.onNodeWithTag("reset-period-Week").performClick()
+        switchTo(PublicResetProvider.Claude)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("reset-primary-list").performScrollToKey("period")
+        compose.onNodeWithTag("reset-period-selector").assertTextContains(context.getString(R.string.reset_period_month), substring = true)
     }
 
     @Test fun failedExternalLinkNotifiesCallbackAndShowsInlineError() {

@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetSourcesTest {
-    @Test fun emptyAndNewSourceOnlyStatesNeverLeaveCursorOrCodexPlaceholders() {
+    @Test fun emptyAndNewSourceOnlyStatesNeverLeaveGrokBuildOrCodexPlaceholders() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val parent = android.widget.FrameLayout(context)
         val kind = TallCursorWidgetProvider::class.java
@@ -39,7 +39,7 @@ class WidgetSourcesTest {
         }
         walk(views)
         assertTrue(text.containsAll(listOf("DeepSeek", "Kimi Code", "CNY", "-0.25")))
-        assertFalse(text.any { it.contains("Cursor") || it.contains("Codex") })
+        assertFalse(text.any { it.contains("Grok Build") || it.contains("Codex") })
         assertTrue(text.any { it.contains("Update connection") })
         val mini = AgenTWidgetUpdater.renderSourcesPreview(context, sources, MiniCursorWidgetProvider::class.java, 174, 68).apply(context, parent)
         assertEquals("CNY -0.25", mini.findViewById<android.widget.TextView>(com.lamuier.agenT.R.id.widget_metric_value).text.toString())

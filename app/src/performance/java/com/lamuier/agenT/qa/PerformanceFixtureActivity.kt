@@ -39,6 +39,7 @@ class PerformanceFixtureActivity : Activity() {
         DashboardPreferences.get(this).setCodexUsageAutoRefresh(false)
         ThemePreferences.get(this).update(ThemeSettings())
         getSharedPreferences("codex_public_resets_v1", 0).edit().clear().commit()
+        getSharedPreferences("public_resets_v1", 0).edit().clear().commit()
         OfficialStatusProvider.entries.forEach { StatusCacheStore(this, it.cacheName).clear() }
         if (!cached) return
         val now = Instant.now(); val millis = now.toEpochMilli()
@@ -58,8 +59,11 @@ class PerformanceFixtureActivity : Activity() {
         val encrypted = CodexQuotaCrypto("agentt_codex_cache_key_v1").encrypt(wrapper.toString(),
             "$packageName|agentt-codex-cache-v1|$revision")
         check(getSharedPreferences("agentt_codex_cache_v1", 0).edit().putString("usage_r$revision", encrypted).commit())
-        check(getSharedPreferences("codex_public_resets_v1", 0).edit().putString("snapshot",
-            CodexPublicResetJson.encode(requireNotNull(fixture.codex.publicResets))).commit())
+        val publicResets = requireNotNull(fixture.codex.publicResets)
+        check(getSharedPreferences("public_resets_v1", 0).edit()
+            .putString("${PublicResetSource.WhenResetCodex.name}_snapshot", PublicResetSources.encode(publicResets)).commit())
+        check(getSharedPreferences("codex_public_resets_v1", 0).edit()
+            .putString("snapshot", CodexPublicResetJson.encode(publicResets)).commit())
         for (provider in OfficialStatusProvider.entries) {
             val status = if (provider == OfficialStatusProvider.Cursor) fixture.cursor.serviceStatus!! else fixture.codex.serviceStatus!!
             val summary = JSONObject().put("page", JSONObject().put("url", provider.baseUrl).put("updated_at", now.toString()))

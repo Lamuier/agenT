@@ -126,6 +126,32 @@ class ProviderStatusAdaptersTest {
         assertTrue(parsed.partialHistory)
     }
 
+    @Test fun grokBuildFeedIncludesRenamedComponentsAndIgnoresOtherGrokProducts() {
+        val summary = xaiStatus(
+            component("cloud-agents", "Grok Build and Cursor: Cloud Agents", "disruption"),
+            component("automations", "Grok Build: Automations", "available"),
+            component("runner", "Runner", "available"),
+            component("grok-bot", "Grok Bot: Desktop", "outage"),
+            component("api-global", "Grok API: Chat", "outage"),
+            component("builder", "Grok Builder", "outage"),
+        )
+        val uptime = JSONObject().put("groups", org.json.JSONArray(listOf(
+            JSONObject().put("name", "Grok Build").put("components", org.json.JSONArray(listOf("runner"))),
+        )))
+        val incidents = JSONObject().put("incidents", org.json.JSONArray(listOf(
+            incident("ps_cloud", "Agents degraded", "investigating", "minor", "cloud-agents", "Grok Build and Cursor: Cloud Agents"),
+            incident("ps_bot", "Grok Bot down", "investigating", "critical", "grok-bot", "Grok Bot: Desktop"),
+        )))
+
+        val (normalized, history) = ProviderStatusAdapters.cursor(summary, incidents, uptime)
+        val parsed = StatusJsonParser.parse(normalized, history)
+        assertEquals("cursor", normalized.getJSONObject("page").getString("id"))
+        assertEquals("Grok Build", normalized.getJSONObject("page").getString("name"))
+        assertEquals(listOf("Cloud Agents", "Automations", "Runner"), parsed.components.map { it.name })
+        assertEquals(listOf("Cloud Agents"), parsed.activeIncidents.single().affectedComponents)
+        assertEquals(StatusIndicator.Minor, parsed.indicator)
+    }
+
     @Test fun cursorInfoNoticeStaysOperational() {
         val parsed = StatusJsonParser.parse(
             ProviderStatusAdapters.cursor(xaiStatus(component("cursor-desktop", "Cursor IDE", "info")), null, null).first,

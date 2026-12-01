@@ -55,8 +55,10 @@ internal class QuotaNotificationRenderer(context: Context, private val catLangua
         nowMillis: Long = System.currentTimeMillis()): Notification? {
         val metrics = QuotaNoticeModel.metrics(cursor, codex, revision)
         if (metrics.isEmpty() && tasks == null) return null
+        val grokBuildTitle = text(R.string.agent_service_cursor_title)
+        fun serviceLabel(key: String) = if (key == "Cursor") grokBuildTitle else key
         val provider = if (tasks != null || metrics.any { it.source == QuotaNoticeSource.Cursor }) {
-            if (metrics.any { it.source != QuotaNoticeSource.Cursor }) "Cursor + Codex" else "Cursor"
+            if (metrics.any { it.source != QuotaNoticeSource.Cursor }) "$grokBuildTitle + Codex" else grokBuildTitle
         } else "Codex"
         val freshSources = metrics.filter {
             (if (it.source == QuotaNoticeSource.Cursor) cursor?.cacheAgeSeconds else codex?.cacheAgeSeconds)
@@ -84,9 +86,9 @@ internal class QuotaNotificationRenderer(context: Context, private val catLangua
                 }
                 MonitorAttention.PendingTasks -> text(R.string.notification_tasks_waiting)
                 is MonitorAttention.Quota -> quotaAttentionText(attention, nowMillis)
-                is MonitorAttention.Service -> "${attention.provider} · ${text(NotificationCopy.serviceDetail(attention.indicator))}"
+                is MonitorAttention.Service -> "${serviceLabel(attention.provider)} · ${text(NotificationCopy.serviceDetail(attention.indicator))}"
                 is MonitorAttention.PendingQuota -> text(R.string.notification_quota_waiting, text(attention.source.titleRes))
-                is MonitorAttention.PendingService -> text(attention.reason.messageRes, attention.provider)
+                is MonitorAttention.PendingService -> text(attention.reason.messageRes, serviceLabel(attention.provider))
             }
         }
         val normal = text(if (monitor == IslandMonitorState.Syncing) R.string.notification_monitor_syncing else R.string.notification_monitor_running, provider)

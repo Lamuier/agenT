@@ -175,7 +175,7 @@ private fun CursorSummary(state: AppUiState, now: Long, selected: Boolean, modif
     val usage = state.usage
     val selectedAccount = state.accounts.firstOrNull { it.id == state.selectedAccountId } ?: state.accounts.firstOrNull()
     val tokenExpired = selectedAccount?.tokenExpired == true
-    SummaryCard("Cursor", selected, modifier, onSelect) {
+    SummaryCard(stringResource(R.string.agent_service_cursor_title), selected, modifier, onSelect, tag = "usage-summary-cursor") {
         if (usage == null) Text(stringResource(if (state.accounts.isEmpty()) R.string.connection_not_configured else if (state.loadingUsage) R.string.label_history_loading else R.string.label_data_unavailable), style = MaterialTheme.typography.bodySmall)
         else {
             UsageQuotaDial(stringResource(R.string.u_own_short), usage.usage.autoPercentUsed, tag = "usage-dial-own")

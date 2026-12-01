@@ -16,7 +16,7 @@ object TokenUtils {
         if (value.startsWith(SEALED_STORAGE_PREFIX)) {
             throw IllegalArgumentException(
                 resources?.getString(R.string.error_token_sealed)
-                    ?: "这是 Cursor 加密后的本地存储，不是 Access Token",
+                    ?: "这是 Grok Build 加密后的本地存储，不是 Access Token",
             )
         }
         require(value.length in 32..8192) {

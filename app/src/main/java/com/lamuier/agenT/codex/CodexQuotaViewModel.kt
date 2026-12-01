@@ -37,7 +37,7 @@ class CodexQuotaViewModel(
     private var lastSuccessfulElapsed: Long? = null
     private val statusRepository = ServiceStatusRepository(appContext, OfficialStatusProvider.Codex)
     private var statusRequestInFlight = false
-    private val publicResetRepository = CodexPublicResetRepository(appContext)
+    private val publicResetRepository = PublicResetRepository(appContext)
     private var publicResetRequestInFlight = false
 
     fun refreshPublicResets(force: Boolean = false, onResult: ((Boolean) -> Unit)? = null) {
@@ -47,21 +47,26 @@ class CodexQuotaViewModel(
         viewModelScope.launch {
             var succeeded = false
             try {
-                if (_state.value.publicResets == null) {
-                    val cached = withContext(Dispatchers.IO) { publicResetRepository.cached() }
-                    _state.update { it.copy(publicResets = cached) }
+                val result = publicResetRepository.fetch(force)
+                val primaryStates = result.snapshot.providers.values.flatMap { provider ->
+                    provider.sourceStates.filterKeys { it.primary }.values
                 }
-                val snapshot = withContext(Dispatchers.IO) { publicResetRepository.fetch(force) }
-                _state.update { it.copy(publicResets = snapshot) }
-                succeeded = !snapshot.fromCache
+                val workingPrimary = primaryStates.count { it.fetchedAt != null && !it.failed }
+                succeeded = result.anySuccess && workingPrimary == PublicResetProvider.entries.size
+                _state.update {
+                    it.copy(
+                        publicResetData = result.snapshot,
+                        publicResetsError = if (workingPrimary == 0)
+                            appContext.getString(R.string.reset_public_load_error) else null,
+                    )
+                }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
-                _state.update { it.copy(publicResetsError = error.message ?: appContext.getString(R.string.reset_public_load_error),
-                    publicResets = it.publicResets?.copy(fromCache = true)) }
+                _state.update { it.copy(publicResetsError = appContext.getString(R.string.reset_public_load_error)) }
             } finally {
-                onResult?.invoke(succeeded)
                 publicResetRequestInFlight = false
                 _state.update { it.copy(refreshingPublicResets = false) }
+                onResult?.invoke(succeeded)
             }
         }
     }
@@ -115,8 +120,7 @@ class CodexQuotaViewModel(
         }
     }
 
-    fun refresh(force: Boolean = true, onResult: ((RefreshResult) -> Unit)? = null, includePublicResets: Boolean = true) {
-        if (includePublicResets && _state.value.publicResets != null) refreshPublicResets(force)
+    fun refresh(force: Boolean = true, onResult: ((RefreshResult) -> Unit)? = null) {
         if (!force && !DashboardPreferences.get(appContext).readCodexUsageAutoRefresh()) { onResult?.invoke(RefreshResult.Skipped); return }
         val credential = _state.value.credential ?: run { onResult?.invoke(RefreshResult.Skipped); return }
         if (requestInFlight) { if (force) refreshQueued = true; onResult?.invoke(RefreshResult.Failed); return }
@@ -288,7 +292,7 @@ class CodexQuotaViewModel(
                     Triple(account, status.await(), public.await())
                 } }
                 _state.update { it.copy(credential = restored.first.first, usage = restored.first.second,
-                    serviceStatus = restored.second, publicResets = restored.third, loadingStatus = false, booting = false) }
+                    serviceStatus = restored.second, publicResetData = restored.third, loadingStatus = false, booting = false) }
                 reloadResetHistory()
             } catch (error: CancellationException) {
                 throw error

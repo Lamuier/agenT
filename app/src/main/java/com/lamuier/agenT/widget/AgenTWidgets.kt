@@ -415,7 +415,7 @@ object AgenTWidgetUpdater {
     internal fun renderStatusPreview(context: Context, cursor: ServiceStatus?, codex: ServiceStatus?,
         widthDp: Int = 334, heightDp: Int = 252): RemoteViews = renderStatusTall(context,
         ProviderSpec(TallCursorStatusWidgetProvider::class.java, WidgetKind.StatusTall), 0,
-        WidgetSnapshot(null, null, "", serviceStatus = cursor, codexServiceStatus = codex),
+        WidgetSnapshot(null, null, "", serviceStatus = cursor, codexServiceStatus = codex), widthDp,
         compact = compactUsageSize(widthDp, heightDp, context.resources.configuration.fontScale))
     /** Preview rendering never loads accounts or cached credentials. */
     internal fun samplePreview(context: Context, provider: Class<*>, widthDp: Int = 0, heightDp: Int = 0): RemoteViews {
@@ -883,7 +883,7 @@ object AgenTWidgetUpdater {
         val legacyPair = sources.map { it.id } == listOf("cursor", "codex") && font <= 1.3f && capacity >= 2
         if (legacyPair && spec.kind == WidgetKind.Tall) return renderUsage(context, spec, id, snapshot,
             compact = compactUsageSize(width, height, font), large = largeUsageSize(width, height, font))
-        if (legacyPair && spec.kind == WidgetKind.StatusTall) return renderStatusTall(context, spec, id, snapshot,
+        if (legacyPair && spec.kind == WidgetKind.StatusTall) return renderStatusTall(context, spec, id, snapshot, width,
             compact = compactUsageSize(width, height, font))
         val next = Intent(context, spec.providerClass).apply {
             action = ACTION_NEXT_PAGE
@@ -917,7 +917,7 @@ object AgenTWidgetUpdater {
         fun shortReset(epoch: Long?) = epoch?.let { WidgetSourcePolicy.shortReset(it, zone) }
         snapshot.account?.let { account ->
             val usage = snapshot.usage?.takeUnless { account.tokenExpired }
-            add(WidgetSource("cursor", "Cursor", usage?.let {
+            add(WidgetSource("cursor", strings.getString(R.string.agent_service_cursor_title), usage?.let {
                 val remaining = billingLabel(strings, it).takeUnless { label -> label == strings.getString(R.string.widget_billing_placeholder) }
                 listOf(
                 WidgetMetric(strings.getString(R.string.widget_pool_own), AssistantPresentation.percent(it.usage.autoPercentUsed),
@@ -1013,6 +1013,7 @@ object AgenTWidgetUpdater {
         val usage = snapshot.usage?.takeUnless { snapshot.account?.tokenExpired == true }
         val codex = snapshot.codexUsage?.takeUnless { snapshot.codexCredential?.let { it.expired || it.invalid } == true }
         val cursorPercent = usage?.let(WidgetCalculations::totalPercent)
+        val grokBuildTitle = strings.getString(R.string.agent_service_cursor_title)
         val cursorValue = if (usage?.isTeam == true) WidgetCalculations.totalLabel(usage)
             else AssistantPresentation.percent(cursorPercent)
         val codexValue = AssistantPresentation.percent(codex?.primary?.usedPercent)
@@ -1020,7 +1021,7 @@ object AgenTWidgetUpdater {
         views.setInt(R.id.widget_root, "setBackgroundColor", android.graphics.Color.TRANSPARENT)
         theme.applySurfaceAndOutline(views)
         views.setFloat(R.id.widget_outline, "setAlpha", 1f)
-        views.setTextViewText(R.id.widget_cursor_name, "Cursor")
+        views.setTextViewText(R.id.widget_cursor_name, grokBuildTitle)
         views.setTextViewText(R.id.widget_codex_name, if (kind.hasUsageDetails) "Codex" else "Codex · 5h")
         views.setTextViewText(R.id.widget_cursor_value, cursorValue)
         views.setTextViewText(R.id.widget_codex_primary_value, codexValue)
@@ -1053,7 +1054,7 @@ object AgenTWidgetUpdater {
                 snapshot.codexCredential != null, snapshot.codexCredential?.let { it.expired || it.invalid } == true)
             views.setTextViewText(R.id.widget_brand, strings.getString(R.string.app_name))
             val largeFont = context.resources.configuration.fontScale > 1.3f
-            views.setTextViewText(R.id.widget_cursor_name, "Cursor")
+            views.setTextViewText(R.id.widget_cursor_name, grokBuildTitle)
             views.setTextViewText(R.id.widget_codex_name, "Codex")
             views.setTextViewText(R.id.widget_cursor_plan, cursorPlan)
             views.setTextViewText(R.id.widget_codex_plan, codexPlan)
@@ -1108,14 +1109,14 @@ object AgenTWidgetUpdater {
             views.setOnClickPendingIntent(R.id.widget_cursor_section, openAppPendingIntent(context, spec, widgetId, sourceId = "cursor"))
             views.setOnClickPendingIntent(R.id.widget_codex_section, openAppPendingIntent(context, spec, widgetId, sourceId = "codex"))
         }
-        views.setContentDescription(R.id.widget_root, listOf("Cursor $cursorValue", snapshot.status,
+        views.setContentDescription(R.id.widget_root, listOf("$grokBuildTitle $cursorValue", snapshot.status,
             "Codex 5h $codexValue", strings.getString(R.string.widget_codex_weekly,
                 AssistantPresentation.percent(codex?.secondary?.usedPercent)), snapshot.codexUsageLine).joinToString(" · "))
         return views
     }
 
     private fun renderStatusTall(context: Context, spec: ProviderSpec, widgetId: Int,
-        snapshot: WidgetSnapshot, compact: Boolean): RemoteViews {
+        snapshot: WidgetSnapshot, widthDp: Int, compact: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, if (compact) R.layout.widget_cursor_status_tall_compact else R.layout.widget_cursor_status_tall)
         val strings = loc(context)
         val theme = WidgetThemeColors.resolvePair(context)
@@ -1138,24 +1139,35 @@ object AgenTWidgetUpdater {
         views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent(context, spec, widgetId))
         theme.applyRefreshButton(context, views)
         views.setOnClickPendingIntent(R.id.widget_refresh, refreshPendingIntent(context, spec, widgetId))
-        val limit = if (compact) 3 else if (context.resources.configuration.fontScale > 1.3f) 5 else 8
-        data class Panel(val name: String, val status: ServiceStatus?, val title: Int, val summary: Int,
+        val largeFont = context.resources.configuration.fontScale > 1.3f
+        val limit = if (compact) 3 else if (largeFont) 5 else 8
+        val outerPadding = if (compact) 8 else 10
+        val panelPadding = if (compact) 6 else 8
+        val panelContentWidth = (widthDp - 2 * outerPadding - 6) / 2 - 2 * panelPadding
+        data class Panel(val sourceId: String, val name: String, val status: ServiceStatus?, val title: Int, val summary: Int,
             val body: Int, val overflow: Int, val incident: Int, val surface: Int, val lightTint: Int, val darkTint: Int)
         val panels = listOf(
-            Panel("Cursor", snapshot.serviceStatus, R.id.widget_cursor_name, R.id.widget_cursor_summary,
+            Panel("cursor", strings.getString(R.string.agent_service_cursor_title), snapshot.serviceStatus, R.id.widget_cursor_name, R.id.widget_cursor_summary,
                 R.id.widget_cursor_components, R.id.widget_cursor_overflow, R.id.widget_cursor_incident, R.id.widget_cursor_panel, theme.light.primary, theme.dark.primary),
-            Panel("Codex", snapshot.codexServiceStatus, R.id.widget_codex_name, R.id.widget_codex_summary,
+            Panel("codex", "Codex", snapshot.codexServiceStatus, R.id.widget_codex_name, R.id.widget_codex_summary,
                 R.id.widget_codex_components, R.id.widget_codex_overflow, R.id.widget_codex_incident, R.id.widget_codex_panel, theme.light.tertiary, theme.dark.tertiary),
         )
         panels.forEach { panel ->
-            val panelIntent = openAppPendingIntent(context, spec, widgetId, sourceId = panel.name.lowercase(java.util.Locale.ROOT))
+            val panelIntent = openAppPendingIntent(context, spec, widgetId, sourceId = panel.sourceId)
             listOf(panel.surface, panel.title, panel.summary, panel.body, panel.overflow, panel.incident).forEach { viewId ->
                 views.setOnClickPendingIntent(viewId, panelIntent)
             }
             theme.applyStatusPanel(views, panel.surface, panel.lightTint, panel.darkTint)
-            views.setTextViewText(panel.title, panel.name)
+            val summary = panel.status?.let { WidgetCalculations.summaryChip(it) + if (it.partialComponents) "+" else "" } ?: "—"
+            if (largeFont) {
+                val summaryWidth = WidgetSourceRenderer.textWidthDp(context, summary, 10f)
+                val titleWidth = panelContentWidth - summaryWidth - 7
+                WidgetSourceRenderer.fit(context, views, panel.title, panel.name, titleWidth, if (compact) 12f else 14f)
+            } else {
+                views.setTextViewText(panel.title, panel.name)
+            }
             theme.applyOnSurface(views, panel.title)
-            views.setTextViewText(panel.summary, panel.status?.let { WidgetCalculations.summaryChip(it) + if (it.partialComponents) "+" else "" } ?: "—")
+            views.setTextViewText(panel.summary, summary)
             if (panel.status?.indicator == null || panel.status.indicator == com.lamuier.agenT.model.StatusIndicator.None) {
                 theme.applyOnSurfaceVariant(views, panel.summary)
             } else {
@@ -1207,7 +1219,7 @@ object AgenTWidgetUpdater {
         val message = listOf(snapshot.serviceStatusLine, snapshot.codexServiceStatusLine).firstOrNull { it in transientMessages }
         views.setTextViewText(R.id.widget_status, message ?: strings.getString(R.string.widget_status_clocks, clock(snapshot.serviceStatus), clock(snapshot.codexServiceStatus)))
         theme.applyOnSurfaceVariant(views, R.id.widget_status)
-        if (context.resources.configuration.fontScale > 1.3f) {
+        if (largeFont) {
             views.setTextViewText(R.id.widget_brand, strings.getString(R.string.widget_services_title_compact))
             views.setTextViewTextSize(R.id.widget_brand, android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
             views.setTextViewTextSize(R.id.widget_value, android.util.TypedValue.COMPLEX_UNIT_SP, 9f)

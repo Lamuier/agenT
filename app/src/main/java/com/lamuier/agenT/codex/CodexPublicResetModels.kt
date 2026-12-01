@@ -9,7 +9,10 @@ import org.json.JSONArray
 /** Public announcements, never account redemption records or official quota balances. */
 @Immutable
 data class CodexPublicReset(val id: String, val type: String, val at: Long, val text: String,
-    val sourceType: String, val author: String?, val url: String?)
+    val sourceType: String, val author: String?, val url: String?,
+    val provider: PublicResetProvider = PublicResetProvider.Codex,
+    val sources: Set<PublicResetSource> = emptySet(), val scope: String? = null,
+    val sourcePostIds: Set<String> = emptySet())
 @Immutable
 data class CodexPublicResetSnapshot(val events: List<CodexPublicReset>, val fetchedAt: Long,
     val truncated: Boolean = false, val fromCache: Boolean = false)

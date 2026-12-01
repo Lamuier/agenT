@@ -109,15 +109,16 @@ internal fun StatusTab(
     val deepSeekScroll = androidx.compose.foundation.rememberScrollState()
     val kimiScroll = androidx.compose.foundation.rememberScrollState()
     val detailScroll = when (provider) { "deepseek" -> deepSeekScroll; "kimi_code" -> kimiScroll; "codex" -> codexScroll; else -> cursorScroll }
+    val grokBuildTitle = stringResource(R.string.agent_service_cursor_title)
     val summary: @Composable () -> Unit = {
         Text(stringResource(R.string.status_services_title), Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineSmall)
-        if ("cursor" in visibleSources) StatusOverviewTile("Cursor", status, loading, Modifier.fillMaxWidth())
+        if ("cursor" in visibleSources) StatusOverviewTile(grokBuildTitle, status, loading, Modifier.fillMaxWidth())
         if ("codex" in visibleSources) StatusOverviewTile("Codex", codexState.serviceStatus, codexState.loadingStatus, Modifier.fillMaxWidth())
         UsageProvider.entries.filter { it.id in visibleSources }.forEach { source -> StatusOverviewTile(source.title, providers[source].serviceStatus,
             providers[source].loadingStatus, Modifier.fillMaxWidth()) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("cursor" to "Cursor", "codex" to "Codex / OpenAI",
+            listOf("cursor" to grokBuildTitle, "codex" to "Codex / OpenAI",
                 "deepseek" to "DeepSeek", "kimi_code" to "Kimi Code").filter { it.first in visibleSources }.forEach { (id, label) ->
                 FilterChip(selected = provider == id,
                     onClick = { if (provider != id) { requestedProvider = id; feedback.selection() } },
